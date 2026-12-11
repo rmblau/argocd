@@ -28,7 +28,7 @@ spec:
           accessModes:
             - ReadWriteOnce
           size: 10Gi
-          storageClass: longhorn
+          storageClass: seaweedfs-storage
 
         env:
           PAPERLESS_DBHOST: paperless-db-rw.paperless-ngx.svc.cluster.local
