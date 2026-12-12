@@ -7,7 +7,7 @@ spec:
   entryPoints:
     - websecure
   routes:
-  - match: Host(`harbor.rmblau.com`)
+  - match: Host(`registry.rmblau.com`)
     kind: Rule
     middlewares:
     - name: harbor-buffering
