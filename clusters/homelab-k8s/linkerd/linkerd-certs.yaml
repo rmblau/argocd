@@ -142,6 +142,7 @@ spec:
               privateKey:
                 algorithm: ECDSA
                 size: 256
+                encoding: PKCS8
               issuerRef:
                 name: selfsigned-issuer
                 kind: ClusterIssuer
