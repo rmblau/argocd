@@ -1,0 +1,60 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: linkerd-control-plane
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://helm.linkerd.io/edge
+    chart: linkerd-control-plane
+    targetRevision: 2026.12.3
+    helm:
+      valuesObject:
+        cniEnabled: true
+        identity:
+          externalCA: true
+          issuer:
+            scheme: kubernetes.io/tls
+        proxyInjector:
+          externalSecret: true
+          injectCaFrom: linkerd/linkerd-proxy-injector
+        profileValidator:
+          externalSecret: true
+          injectCaFrom: linkerd/linkerd-sp-validator
+        policyValidator:
+          externalSecret: true
+          injectCaFrom: linkerd/linkerd-policy-validator
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: linkerd
+  ignoreDifferences:
+    - group: admissionregistration.k8s.io
+      kind: MutatingWebhookConfiguration
+      jqPathExpressions:
+        - .webhooks[]?.clientConfig.caBundle
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+      jqPathExpressions:
+        - .webhooks[]?.clientConfig.caBundle
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    managedNamespaceMetadata:
+      labels:
+        linkerd.io/is-control-plane: "true"
+        linkerd.io/control-plane-ns: linkerd
+        config.linkerd.io/admission-webhooks: disabled
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true

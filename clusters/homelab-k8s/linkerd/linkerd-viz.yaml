@@ -1,0 +1,49 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: linkerd-viz
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://helm.linkerd.io/edge
+    chart: linkerd-viz
+    targetRevision: 2026.12.3
+    helm:
+      valuesObject:
+        dashboard:
+          enforcedHostRegexp: "^linkerd\\.rmblau\\.com(:\\d+)?$"
+        tap:
+          externalSecret: true
+          injectCaFrom: linkerd-viz/tap
+        tapInjector:
+          externalSecret: true
+          injectCaFrom: linkerd-viz/tap-injector
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: linkerd-viz
+  ignoreDifferences:
+    - group: apiregistration.k8s.io
+      kind: APIService
+      jqPathExpressions:
+        - .spec.caBundle
+    - group: admissionregistration.k8s.io
+      kind: MutatingWebhookConfiguration
+      jqPathExpressions:
+        - .webhooks[]?.clientConfig.caBundle
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true
