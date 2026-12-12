@@ -1,0 +1,17 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: seaweedfs-ingress
+  namespace: seaweedfs
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`seaweed.rmblau.com`)
+      priority: 20
+      services:
+        - name: seaweedfs-admin
+          port: 12535
+  tls:
+    certResolver: letsencrypt-dns01-issuer
