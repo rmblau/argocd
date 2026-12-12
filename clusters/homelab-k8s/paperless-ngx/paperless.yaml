@@ -34,7 +34,7 @@ spec:
           PAPERLESS_DBHOST: paperless-db-rw.paperless-ngx.svc.cluster.local
           PAPERLESS_DBNAME: paperless
           PAPERLESS_DBUSER: paperless
-          PAPERLESS_URL: https://paperless.rmblau.com
+          PAPERLESS_URL: https://documents.rmblau.com
           PAPERLESS_DBPASS:
             valueFrom:
               secretKeyRef:
