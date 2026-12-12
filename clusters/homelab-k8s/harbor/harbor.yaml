@@ -23,6 +23,15 @@ spec:
             enabled: false # Disable default K8s Ingress
           persistence:
             enabled: true
+          database:
+            type: external
+            external:
+              host: "harbor-db-rw.harbor.svc.cluster.local"
+              port: "5432"
+              username: "harbor"
+              coreDatabase: "registry"
+              existingSecret: "harbor-db-app"
+              sslmode: "require"
 
   destination:
     server: https://kubernetes.default.svc
