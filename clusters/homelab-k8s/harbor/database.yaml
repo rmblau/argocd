@@ -5,6 +5,9 @@ metadata:
   namespace: harbor
 spec:
   instances: 3
+  inheritedMetadata:
+    annotations:
+      linkerd.io/inject: disabled
   storage:
     size: 5Gi
   bootstrap:

@@ -1,0 +1,16 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: nextcloud-db
+  namespace: nextcloud
+spec:
+  instances: 3
+  inheritedMetadata:
+    annotations:
+      linkerd.io/inject: disabled
+  storage:
+    size: 20Gi
+  bootstrap:
+    initdb:
+      database: nextcloud
+      owner: nextcloud

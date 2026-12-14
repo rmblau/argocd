@@ -1,0 +1,19 @@
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: nextcloud-buffering
+  namespace: nextcloud
+spec:
+  buffering:
+    maxRequestBodyBytes: 0 # Unlimited for file uploads
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: nextcloud-redirectregex
+  namespace: nextcloud
+spec:
+  redirectRegex:
+    permanent: true
+    regex: '^https?://([^/]+)/\.well-known/(card|cal)dav'
+    replacement: 'https://${1}/remote.php/dav/'

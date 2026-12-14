@@ -1,0 +1,179 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nextcloud
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  labels:
+    app.kubernetes.io/name: nextcloud
+spec:
+  project: default
+  source:
+    repoURL: https://nextcloud.github.io/helm/
+    chart: nextcloud
+    targetRevision: 9.4.6
+    helm:
+      releaseName: nextcloud
+      values: |
+        fullnameOverride: nextcloud
+        nextcloud:
+          host: cloud.rmblau.com
+          existingSecret:
+            enabled: true
+            secretName: nextcloud-app-secret
+            usernameKey: username
+            passwordKey: password
+
+          configs:
+            proxy.config.php: |-
+              <?php
+              $CONFIG = array (
+                'trusted_proxies' => array (
+                  0 => '10.0.0.0/8',
+                  1 => '172.16.0.0/12',
+                  2 => '192.168.0.0/16',
+                ),
+                'overwriteprotocol' => 'https',
+                'overwrite.cli.url' => 'https://cloud.rmblau.com',
+                'default_phone_region' => 'US',
+              );
+
+          # Keep /var/www/html on fast node-local emptyDir and store user data + state
+          # on the `nextcloud-data` SeaweedFS PVC (pvc.yaml) to avoid rsync timeouts over FUSE.
+          extraVolumes:
+            - name: nextcloud-seaweedfs
+              persistentVolumeClaim:
+                claimName: nextcloud-data
+
+          extraVolumeMounts:
+            - name: nextcloud-seaweedfs
+              mountPath: /var/www/seaweedfs
+
+          extraInitContainers:
+            - name: restore-nextcloud-state
+              image: docker.io/library/nextcloud:35.0.3-apache
+              imagePullPolicy: IfNotPresent
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -eu
+                  mkdir -p /mnt/main/root /mnt/main/html /mnt/main/config /mnt/main/custom_apps /mnt/main/themes /mnt/main/tmp
+                  mkdir -p /mnt/seaweedfs/data /mnt/seaweedfs/.nextcloud-state
+                  chown 33:33 /mnt/main/root /mnt/main/html /mnt/main/config /mnt/main/custom_apps /mnt/main/themes /mnt/main/tmp
+                  chown 33:33 /mnt/seaweedfs /mnt/seaweedfs/data /mnt/seaweedfs/.nextcloud-state
+
+                  if [ -f /mnt/seaweedfs/.nextcloud-state/config.php ] && [ -f /mnt/seaweedfs/.nextcloud-state/version.php ]; then
+                    cp -f /mnt/seaweedfs/.nextcloud-state/config.php /mnt/main/config/config.php
+                    cp -f /mnt/seaweedfs/.nextcloud-state/version.php /mnt/main/html/version.php
+                    chown 33:33 /mnt/main/config/config.php /mnt/main/html/version.php
+
+                    if [ -f /mnt/seaweedfs/.nextcloud-state/custom_apps.tar.gz ]; then
+                      tar -xzf /mnt/seaweedfs/.nextcloud-state/custom_apps.tar.gz -C /mnt/main/custom_apps
+                      chown -R 33:33 /mnt/main/custom_apps
+                    fi
+
+                    installed_ver="$(php -r 'require "/mnt/main/html/version.php"; echo implode(".", $OC_Version);')"
+                    image_ver="$(php -r 'require "/usr/src/nextcloud/version.php"; echo implode(".", $OC_Version);')"
+                    if [ "$installed_ver" = "$image_ver" ]; then
+                      rsync -rlDog --chown 33:33 --exclude-from=/upgrade.exclude /usr/src/nextcloud/ /mnt/main/html/
+                      cp -a /usr/src/nextcloud/themes/. /mnt/main/themes/
+                      chown -R 33:33 /mnt/main/themes
+                    fi
+                  fi
+              volumeMounts:
+                - name: nextcloud-main
+                  mountPath: /mnt/main
+                - name: nextcloud-seaweedfs
+                  mountPath: /mnt/seaweedfs
+
+          hooks:
+            post-installation: |
+              #!/bin/sh
+              set -eu
+              mkdir -p /var/www/seaweedfs/data /var/www/seaweedfs/.nextcloud-state
+              cp -a /var/www/html/data/. /var/www/seaweedfs/data/
+              php /var/www/html/occ config:system:set datadirectory --value=/var/www/seaweedfs/data
+
+            before-starting: |
+              #!/bin/sh
+              set -eu
+              if php /var/www/html/occ status --installed 2>/dev/null | grep -q "true"; then
+                if [ ! -d /var/www/html/custom_apps/spreed ] && [ ! -d /var/www/html/apps/spreed ]; then
+                  php /var/www/html/occ app:install spreed
+                fi
+                mkdir -p /var/www/seaweedfs/.nextcloud-state
+                cp -f /var/www/html/config/config.php /var/www/seaweedfs/.nextcloud-state/config.php
+                cp -f /var/www/html/version.php /var/www/seaweedfs/.nextcloud-state/version.php
+                tar -czf /var/www/seaweedfs/.nextcloud-state/custom_apps.tar.gz -C /var/www/html/custom_apps .
+              fi
+
+        lifecycle:
+          preStopCommand:
+            - /bin/sh
+            - -c
+            - |
+              if [ -f /var/www/html/config/config.php ]; then
+                mkdir -p /var/www/seaweedfs/.nextcloud-state
+                cp -f /var/www/html/config/config.php /var/www/seaweedfs/.nextcloud-state/config.php
+                cp -f /var/www/html/version.php /var/www/seaweedfs/.nextcloud-state/version.php
+                tar -czf /var/www/seaweedfs/.nextcloud-state/custom_apps.tar.gz -C /var/www/html/custom_apps .
+              fi
+
+        persistence:
+          enabled: false
+
+        internalDatabase:
+          enabled: false
+
+        externalDatabase:
+          enabled: true
+          type: postgresql
+          host: nextcloud-db-rw.nextcloud.svc.cluster.local:5432
+          database: nextcloud
+          user: nextcloud
+          existingSecret:
+            enabled: true
+            secretName: nextcloud-db-app
+            usernameKey: username
+            passwordKey: password
+
+        redis:
+          enabled: true
+          architecture: standalone
+          auth:
+            enabled: true
+            existingSecret: nextcloud-redis-secret
+            existingSecretPasswordKey: redis-password
+          master:
+            persistence:
+              enabled: true
+              size: 2Gi
+              storageClass: seaweedfs-storage
+
+        cronjob:
+          enabled: true
+          type: sidecar
+
+        startupProbe:
+          enabled: true
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 30
+
+        ingress:
+          enabled: false # Traefik IngressRoute in ingress.yaml handles cloud.rmblau.com
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: nextcloud
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    managedNamespaceMetadata:
+      annotations:
+        linkerd.io/inject: enabled
+    syncOptions:
+      - CreateNamespace=true

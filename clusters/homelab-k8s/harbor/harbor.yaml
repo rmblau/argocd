@@ -41,5 +41,8 @@ spec:
     automated:
       prune: true
       selfHeal: false
+    managedNamespaceMetadata:
+      annotations:
+        linkerd.io/inject: enabled
     syncOptions:
       - CreateNamespace=true

@@ -1,0 +1,18 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: compass
+  namespace: compass
+  labels:
+    app.kubernetes.io/name: compass
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`compass.rmblau.com`)
+      services:
+        - name: compass
+          port: 8080
+  tls:
+    certResolver: letsencrypt-dns01-issuer

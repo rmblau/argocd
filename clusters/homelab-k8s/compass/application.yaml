@@ -1,0 +1,110 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: compass
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  labels:
+    app.kubernetes.io/name: compass
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/adinhodovic/charts
+    chart: compass
+    targetRevision: 0.11.0
+    helm:
+      releaseName: compass
+      values: |
+        fullnameOverride: compass
+        replicaCount: 1
+
+        rbac:
+          create: true
+          scope: ClusterRole
+
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 256Mi
+
+        config: |
+          organization:
+            name: Homelab
+            description: Services discovered across the homelab cluster.
+
+          services:
+            sources:
+              - type: kubernetes
+                name: cluster
+                kubernetes:
+                  namespaces: []
+                  auto_discover_all: true
+
+              - type: static
+                name: homelab
+                tags: [homelab]
+                services:
+                  - name: Argo CD
+                    url: https://argocd-new.rmblau.com
+                    description: GitOps continuous delivery for Kubernetes
+                    icon: dashboardicons:argo-cd
+                    primary_tag: infrastructure
+                    tags: [infrastructure, gitops]
+
+                  - name: Actual Budget
+                    url: https://familybudget.rmblau.com
+                    description: Local-first personal finance and budgeting
+                    icon: dashboardicons:actual-budget
+                    primary_tag: finance
+                    tags: [finance, apps]
+
+                  - name: Harbor
+                    url: https://registry.rmblau.com
+                    description: Container image and Helm OCI registry
+                    icon: dashboardicons:harbor
+                    primary_tag: infrastructure
+                    tags: [infrastructure, registry]
+
+                  - name: Linkerd
+                    url: https://linkerd.rmblau.com
+                    description: Service mesh observability dashboard
+                    icon: dashboardicons:linkerd
+                    primary_tag: observability
+                    tags: [observability, infrastructure]
+
+                  - name: PaperFolio Organizer
+                    url: https://organizer.rmblau.com
+                    description: Personal organization and task workspace
+                    icon: lucide:folder-kanban
+                    primary_tag: productivity
+                    tags: [productivity, apps]
+
+                  - name: Paperless-ngx
+                    url: https://documents.rmblau.com
+                    description: Document management and OCR archive
+                    icon: dashboardicons:paperless-ngx
+                    primary_tag: productivity
+                    tags: [productivity, apps]
+
+                  - name: SeaweedFS
+                    url: https://seaweed.rmblau.com
+                    description: Distributed object and cluster storage admin
+                    icon: dashboardicons:seaweedfs
+                    primary_tag: storage
+                    tags: [storage, infrastructure]
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: compass
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    managedNamespaceMetadata:
+      annotations:
+        linkerd.io/inject: enabled
+    syncOptions:
+      - CreateNamespace=true

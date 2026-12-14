@@ -1,0 +1,18 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: organizer
+  namespace: organizer
+  labels:
+    app.kubernetes.io/name: organizer
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`organizer.rmblau.com`)
+      services:
+        - name: organizer
+          port: 80
+  tls:
+    certResolver: letsencrypt-dns01-issuer

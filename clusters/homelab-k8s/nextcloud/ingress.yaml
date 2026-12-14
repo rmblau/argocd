@@ -1,0 +1,21 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: nextcloud
+  namespace: nextcloud
+  labels:
+    app.kubernetes.io/name: nextcloud
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`cloud.rmblau.com`)
+      middlewares:
+        - name: nextcloud-buffering
+        - name: nextcloud-redirectregex
+      services:
+        - name: nextcloud
+          port: 8080
+  tls:
+    certResolver: letsencrypt-dns01-issuer

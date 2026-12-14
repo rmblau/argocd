@@ -5,6 +5,9 @@ metadata:
   namespace: paperless-ngx
 spec:
   instances: 3
+  inheritedMetadata:
+    annotations:
+      linkerd.io/inject: disabled
   storage:
     size: 20Gi
   bootstrap:

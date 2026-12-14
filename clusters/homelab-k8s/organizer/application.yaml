@@ -1,0 +1,58 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: organizer
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  labels:
+    app.kubernetes.io/name: organizer
+spec:
+  project: default
+  source:
+    repoURL: registry.rmblau.com/library/charts
+    chart: organizer
+    targetRevision: 0.1.2
+    helm:
+      releaseName: organizer
+      values: |
+        fullnameOverride: organizer
+        replicaCount: 2
+
+        image:
+          repository: registry.rmblau.com/library/paperfolio-organizer
+          tag: "0.1.1"
+          pullPolicy: IfNotPresent
+
+        # If library is private in Harbor, uncomment and create the pull secret in namespace organizer:
+        # imagePullSecrets:
+        #   - name: harbor-creds
+
+        app:
+          name: "PaperFolio Organizer"
+          environment: "production"
+          defaultTimezone: "America/New_York"
+          cookieSecure: true
+          # Create Secret `organizer-app-secret` in namespace `organizer` with key `SECRET_KEY`
+          # so Argo CD syncs never rotate session cookies:
+          #   kubectl -n organizer create secret generic organizer-app-secret \
+          #     --from-literal=SECRET_KEY="$(openssl rand -hex 32)"
+          existingSecret: "organizer-app-secret"
+
+        cnpg:
+          enabled: true
+          instances: 3
+          storage:
+            size: 10Gi
+
+        ingress:
+          enabled: false # Traefik IngressRoute in ingress.yaml handles organizer.rmblau.com
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: organizer
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
