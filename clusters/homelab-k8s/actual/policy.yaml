@@ -1,0 +1,77 @@
+apiVersion: policy.linkerd.io/v1beta3
+kind: Server
+metadata:
+  name: actualbudget-http
+  namespace: actualbudget
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: actualbudget
+  port: 5006
+  proxyProtocol: HTTP/1
+  accessPolicy: deny
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: MeshTLSAuthentication
+metadata:
+  name: traefik
+  namespace: actualbudget
+spec:
+  identityRefs:
+    - kind: ServiceAccount
+      name: traefik
+      namespace: traefik
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata:
+  name: actualbudget-traefik
+  namespace: actualbudget
+spec:
+  targetRef:
+    group: policy.linkerd.io
+    kind: Server
+    name: actualbudget-http
+  requiredAuthenticationRefs:
+    - group: policy.linkerd.io
+      kind: MeshTLSAuthentication
+      name: traefik
+---
+apiVersion: policy.linkerd.io/v1beta3
+kind: Server
+metadata:
+  name: linkerd-admin
+  namespace: actualbudget
+spec:
+  podSelector:
+    matchLabels:
+      linkerd.io/control-plane-ns: linkerd
+  port: 4191
+  proxyProtocol: HTTP/1
+  accessPolicy: deny
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: MeshTLSAuthentication
+metadata:
+  name: linkerd-prometheus
+  namespace: actualbudget
+spec:
+  identityRefs:
+    - kind: ServiceAccount
+      name: prometheus
+      namespace: linkerd-viz
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata:
+  name: linkerd-admin-prometheus
+  namespace: actualbudget
+spec:
+  targetRef:
+    group: policy.linkerd.io
+    kind: Server
+    name: linkerd-admin
+  requiredAuthenticationRefs:
+    - group: policy.linkerd.io
+      kind: MeshTLSAuthentication
+      name: linkerd-prometheus

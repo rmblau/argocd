@@ -1,0 +1,32 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: organizer-pg-ingress
+  namespace: organizer
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: organizer-pg
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: organizer
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: organizer-pg
+      ports:
+        - protocol: TCP
+          port: 5432
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: organizer-pg
+      ports:
+        - protocol: TCP
+          port: 8000

@@ -1,0 +1,328 @@
+apiVersion: policy.linkerd.io/v1alpha1
+kind: MeshTLSAuthentication
+metadata:
+  name: harbor-ingress-clients
+  namespace: harbor
+spec:
+  identityRefs:
+    - kind: ServiceAccount
+      name: traefik
+      namespace: traefik
+    - kind: ServiceAccount
+      name: default
+      namespace: harbor
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: MeshTLSAuthentication
+metadata:
+  name: harbor-internal
+  namespace: harbor
+spec:
+  identityRefs:
+    - kind: ServiceAccount
+      name: default
+      namespace: harbor
+---
+apiVersion: policy.linkerd.io/v1beta3
+kind: Server
+metadata:
+  name: harbor-nginx
+  namespace: harbor
+spec:
+  podSelector:
+    matchLabels:
+      app: harbor
+      component: nginx
+  port: 8080
+  proxyProtocol: HTTP/1
+  accessPolicy: deny
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata:
+  name: harbor-nginx
+  namespace: harbor
+spec:
+  targetRef:
+    group: policy.linkerd.io
+    kind: Server
+    name: harbor-nginx
+  requiredAuthenticationRefs:
+    - group: policy.linkerd.io
+      kind: MeshTLSAuthentication
+      name: harbor-ingress-clients
+---
+apiVersion: policy.linkerd.io/v1beta3
+kind: Server
+metadata:
+  name: harbor-core
+  namespace: harbor
+spec:
+  podSelector:
+    matchLabels:
+      app: harbor
+      component: core
+  port: 8080
+  proxyProtocol: HTTP/1
+  accessPolicy: deny
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata:
+  name: harbor-core
+  namespace: harbor
+spec:
+  targetRef:
+    group: policy.linkerd.io
+    kind: Server
+    name: harbor-core
+  requiredAuthenticationRefs:
+    - group: policy.linkerd.io
+      kind: MeshTLSAuthentication
+      name: harbor-internal
+---
+apiVersion: policy.linkerd.io/v1beta3
+kind: Server
+metadata:
+  name: harbor-portal
+  namespace: harbor
+spec:
+  podSelector:
+    matchLabels:
+      app: harbor
+      component: portal
+  port: 8080
+  proxyProtocol: HTTP/1
+  accessPolicy: deny
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata:
+  name: harbor-portal
+  namespace: harbor
+spec:
+  targetRef:
+    group: policy.linkerd.io
+    kind: Server
+    name: harbor-portal
+  requiredAuthenticationRefs:
+    - group: policy.linkerd.io
+      kind: MeshTLSAuthentication
+      name: harbor-internal
+---
+apiVersion: policy.linkerd.io/v1beta3
+kind: Server
+metadata:
+  name: harbor-jobservice
+  namespace: harbor
+spec:
+  podSelector:
+    matchLabels:
+      app: harbor
+      component: jobservice
+  port: 8080
+  proxyProtocol: HTTP/1
+  accessPolicy: deny
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata:
+  name: harbor-jobservice
+  namespace: harbor
+spec:
+  targetRef:
+    group: policy.linkerd.io
+    kind: Server
+    name: harbor-jobservice
+  requiredAuthenticationRefs:
+    - group: policy.linkerd.io
+      kind: MeshTLSAuthentication
+      name: harbor-internal
+---
+apiVersion: policy.linkerd.io/v1beta3
+kind: Server
+metadata:
+  name: harbor-registry
+  namespace: harbor
+spec:
+  podSelector:
+    matchLabels:
+      app: harbor
+      component: registry
+  port: 5000
+  proxyProtocol: HTTP/1
+  accessPolicy: deny
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata:
+  name: harbor-registry
+  namespace: harbor
+spec:
+  targetRef:
+    group: policy.linkerd.io
+    kind: Server
+    name: harbor-registry
+  requiredAuthenticationRefs:
+    - group: policy.linkerd.io
+      kind: MeshTLSAuthentication
+      name: harbor-internal
+---
+apiVersion: policy.linkerd.io/v1beta3
+kind: Server
+metadata:
+  name: harbor-registryctl
+  namespace: harbor
+spec:
+  podSelector:
+    matchLabels:
+      app: harbor
+      component: registry
+  port: 8080
+  proxyProtocol: HTTP/1
+  accessPolicy: deny
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata:
+  name: harbor-registryctl
+  namespace: harbor
+spec:
+  targetRef:
+    group: policy.linkerd.io
+    kind: Server
+    name: harbor-registryctl
+  requiredAuthenticationRefs:
+    - group: policy.linkerd.io
+      kind: MeshTLSAuthentication
+      name: harbor-internal
+---
+apiVersion: policy.linkerd.io/v1beta3
+kind: Server
+metadata:
+  name: harbor-trivy
+  namespace: harbor
+spec:
+  podSelector:
+    matchLabels:
+      app: harbor
+      component: trivy
+  port: 8080
+  proxyProtocol: HTTP/1
+  accessPolicy: deny
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata:
+  name: harbor-trivy
+  namespace: harbor
+spec:
+  targetRef:
+    group: policy.linkerd.io
+    kind: Server
+    name: harbor-trivy
+  requiredAuthenticationRefs:
+    - group: policy.linkerd.io
+      kind: MeshTLSAuthentication
+      name: harbor-internal
+---
+apiVersion: policy.linkerd.io/v1beta3
+kind: Server
+metadata:
+  name: harbor-redis
+  namespace: harbor
+spec:
+  podSelector:
+    matchLabels:
+      app: harbor
+      component: redis
+  port: 6379
+  proxyProtocol: opaque
+  accessPolicy: deny
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata:
+  name: harbor-redis
+  namespace: harbor
+spec:
+  targetRef:
+    group: policy.linkerd.io
+    kind: Server
+    name: harbor-redis
+  requiredAuthenticationRefs:
+    - group: policy.linkerd.io
+      kind: MeshTLSAuthentication
+      name: harbor-internal
+---
+apiVersion: policy.linkerd.io/v1beta3
+kind: Server
+metadata:
+  name: linkerd-admin
+  namespace: harbor
+spec:
+  podSelector:
+    matchLabels:
+      linkerd.io/control-plane-ns: linkerd
+  port: 4191
+  proxyProtocol: HTTP/1
+  accessPolicy: deny
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: MeshTLSAuthentication
+metadata:
+  name: linkerd-prometheus
+  namespace: harbor
+spec:
+  identityRefs:
+    - kind: ServiceAccount
+      name: prometheus
+      namespace: linkerd-viz
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata:
+  name: linkerd-admin-prometheus
+  namespace: harbor
+spec:
+  targetRef:
+    group: policy.linkerd.io
+    kind: Server
+    name: linkerd-admin
+  requiredAuthenticationRefs:
+    - group: policy.linkerd.io
+      kind: MeshTLSAuthentication
+      name: linkerd-prometheus
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: harbor-db-ingress
+  namespace: harbor
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: harbor-db
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: harbor
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: harbor-db
+      ports:
+        - protocol: TCP
+          port: 5432
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: harbor-db
+      ports:
+        - protocol: TCP
+          port: 8000

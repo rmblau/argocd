@@ -1,0 +1,77 @@
+apiVersion: policy.linkerd.io/v1beta3
+kind: Server
+metadata:
+  name: compass-http
+  namespace: compass
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: compass
+  port: 8080
+  proxyProtocol: HTTP/1
+  accessPolicy: deny
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: MeshTLSAuthentication
+metadata:
+  name: traefik
+  namespace: compass
+spec:
+  identityRefs:
+    - kind: ServiceAccount
+      name: traefik
+      namespace: traefik
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata:
+  name: compass-traefik
+  namespace: compass
+spec:
+  targetRef:
+    group: policy.linkerd.io
+    kind: Server
+    name: compass-http
+  requiredAuthenticationRefs:
+    - group: policy.linkerd.io
+      kind: MeshTLSAuthentication
+      name: traefik
+---
+apiVersion: policy.linkerd.io/v1beta3
+kind: Server
+metadata:
+  name: linkerd-admin
+  namespace: compass
+spec:
+  podSelector:
+    matchLabels:
+      linkerd.io/control-plane-ns: linkerd
+  port: 4191
+  proxyProtocol: HTTP/1
+  accessPolicy: deny
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: MeshTLSAuthentication
+metadata:
+  name: linkerd-prometheus
+  namespace: compass
+spec:
+  identityRefs:
+    - kind: ServiceAccount
+      name: prometheus
+      namespace: linkerd-viz
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata:
+  name: linkerd-admin-prometheus
+  namespace: compass
+spec:
+  targetRef:
+    group: policy.linkerd.io
+    kind: Server
+    name: linkerd-admin
+  requiredAuthenticationRefs:
+    - group: policy.linkerd.io
+      kind: MeshTLSAuthentication
+      name: linkerd-prometheus

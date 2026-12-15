@@ -1,0 +1,152 @@
+apiVersion: policy.linkerd.io/v1beta3
+kind: Server
+metadata:
+  name: nextcloud-http
+  namespace: nextcloud
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: nextcloud
+      app.kubernetes.io/component: app
+  port: 80
+  proxyProtocol: HTTP/1
+  accessPolicy: deny
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: MeshTLSAuthentication
+metadata:
+  name: traefik
+  namespace: nextcloud
+spec:
+  identityRefs:
+    - kind: ServiceAccount
+      name: traefik
+      namespace: traefik
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata:
+  name: nextcloud-traefik
+  namespace: nextcloud
+spec:
+  targetRef:
+    group: policy.linkerd.io
+    kind: Server
+    name: nextcloud-http
+  requiredAuthenticationRefs:
+    - group: policy.linkerd.io
+      kind: MeshTLSAuthentication
+      name: traefik
+---
+apiVersion: policy.linkerd.io/v1beta3
+kind: Server
+metadata:
+  name: nextcloud-redis
+  namespace: nextcloud
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: redis
+      app.kubernetes.io/component: master
+  port: 6379
+  proxyProtocol: opaque
+  accessPolicy: deny
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: MeshTLSAuthentication
+metadata:
+  name: nextcloud-app
+  namespace: nextcloud
+spec:
+  identityRefs:
+    - kind: ServiceAccount
+      name: default
+      namespace: nextcloud
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata:
+  name: nextcloud-redis-app
+  namespace: nextcloud
+spec:
+  targetRef:
+    group: policy.linkerd.io
+    kind: Server
+    name: nextcloud-redis
+  requiredAuthenticationRefs:
+    - group: policy.linkerd.io
+      kind: MeshTLSAuthentication
+      name: nextcloud-app
+---
+apiVersion: policy.linkerd.io/v1beta3
+kind: Server
+metadata:
+  name: linkerd-admin
+  namespace: nextcloud
+spec:
+  podSelector:
+    matchLabels:
+      linkerd.io/control-plane-ns: linkerd
+  port: 4191
+  proxyProtocol: HTTP/1
+  accessPolicy: deny
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: MeshTLSAuthentication
+metadata:
+  name: linkerd-prometheus
+  namespace: nextcloud
+spec:
+  identityRefs:
+    - kind: ServiceAccount
+      name: prometheus
+      namespace: linkerd-viz
+---
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata:
+  name: linkerd-admin-prometheus
+  namespace: nextcloud
+spec:
+  targetRef:
+    group: policy.linkerd.io
+    kind: Server
+    name: linkerd-admin
+  requiredAuthenticationRefs:
+    - group: policy.linkerd.io
+      kind: MeshTLSAuthentication
+      name: linkerd-prometheus
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: nextcloud-db-ingress
+  namespace: nextcloud
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: nextcloud-db
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: nextcloud
+              app.kubernetes.io/component: app
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: nextcloud-db
+      ports:
+        - protocol: TCP
+          port: 5432
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: nextcloud-db
+      ports:
+        - protocol: TCP
+          port: 8000
