@@ -51,15 +51,13 @@ spec:
   accessPolicy: deny
 ---
 apiVersion: policy.linkerd.io/v1alpha1
-kind: MeshTLSAuthentication
+kind: NetworkAuthentication
 metadata:
-  name: linkerd-prometheus
+  name: cluster-pods
   namespace: actualbudget
 spec:
-  identityRefs:
-    - kind: ServiceAccount
-      name: prometheus
-      namespace: linkerd-viz
+  networks:
+    - cidr: 10.244.0.0/16
 ---
 apiVersion: policy.linkerd.io/v1alpha1
 kind: AuthorizationPolicy
@@ -73,5 +71,5 @@ spec:
     name: linkerd-admin
   requiredAuthenticationRefs:
     - group: policy.linkerd.io
-      kind: MeshTLSAuthentication
-      name: linkerd-prometheus
+      kind: NetworkAuthentication
+      name: cluster-pods

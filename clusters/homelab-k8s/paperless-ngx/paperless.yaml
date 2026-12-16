@@ -22,6 +22,18 @@ spec:
           periodSeconds: 10
           timeoutSeconds: 5
           failureThreshold: 10
+          httpGet:
+            path: /accounts/login/
+            port: http
+
+        readinessProbe:
+          enabled: true
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+          httpGet:
+            path: /accounts/login/
+            port: http
 
         persistence:
           enabled: true
